@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Draw letters in the air with hand gestures. AI-powered hand tracking converts your air-writing to text, one letter at a time.">
+  <title>GestureDraw AI — Draw with Hand Gestures</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✋</text></svg>">
+</head>
+<body>
+  <!-- Loading Overlay -->
+  <div class="loading-overlay active" id="loading-overlay">
+    <div class="loading-content">
+      <div class="loading-spinner"></div>
+      <h2>GestureDraw AI</h2>
+      <p>Setting up hand tracking and text recognition...</p>
+      <div class="loading-status" id="loading-status">Initializing...</div>
+    </div>
+  </div>
+
+  <!-- Onboarding Tutorial Overlay -->
+  <div class="tutorial-overlay" id="tutorial-overlay">
+    <div class="tutorial-card">
+      <div class="tutorial-header">
+        <h2>Welcome to GestureDraw AI ✨</h2>
+        <p>Learn the gestures to draw letters in the air</p>
+      </div>
+
+      <div class="tutorial-slides" id="tutorial-slides">
+        <!-- Slide 1: Draw -->
+        <div class="tutorial-slide active" data-slide="0">
+          <div class="tutorial-gesture-demo">
+            <div class="demo-hand">☝️</div>
+            <div class="demo-trail"></div>
+          </div>
+          <h3>Point Index Finger to Draw</h3>
+          <p>Raise only your index finger. Move your hand to trace letters in the air — a neon line follows your fingertip.</p>
+        </div>
+
+        <!-- Slide 2: Lift Pen -->
+        <div class="tutorial-slide" data-slide="1">
+          <div class="tutorial-gesture-demo">
+            <div class="demo-hand">✌️</div>
+            <div class="demo-crosshair"></div>
+          </div>
+          <h3>Peace Sign to Lift Pen</h3>
+          <p>Show two fingers (peace sign) to lift the pen. Move your hand to reposition — no line is drawn. Perfect for gaps between letter strokes.</p>
+        </div>
+
+        <!-- Slide 3: Recognize -->
+        <div class="tutorial-slide" data-slide="2">
+          <div class="tutorial-gesture-demo">
+            <div class="demo-hand thumbs-up">👍</div>
+            <div class="demo-sparkle">✅</div>
+          </div>
+          <h3>Thumbs Up to Recognize</h3>
+          <p>When you finish a letter, give a thumbs up. The AI recognizes your drawing, adds it to your text, and clears the canvas for the next letter.</p>
+        </div>
+
+        <!-- Slide 4: Erase -->
+        <div class="tutorial-slide" data-slide="3">
+          <div class="tutorial-gesture-demo">
+            <div class="demo-hand">🖐️</div>
+            <div class="demo-eraser"></div>
+          </div>
+          <h3>Open Palm to Erase</h3>
+          <p>Open your full hand (all 5 fingers) to erase. Move your palm near drawn lines to wipe them away, like a whiteboard eraser.</p>
+        </div>
+
+        <!-- Slide 5: Idle -->
+        <div class="tutorial-slide" data-slide="4">
+          <div class="tutorial-gesture-demo">
+            <div class="demo-hand">✊</div>
+            <div class="demo-pause">⏸</div>
+          </div>
+          <h3>Fist to Pause</h3>
+          <p>Make a fist to pause. Nothing happens — your drawing stays put. Use this to take a break or think about your next letter.</p>
+        </div>
+      </div>
+
+      <div class="tutorial-footer">
+        <div class="tutorial-dots" id="tutorial-dots">
+          <span class="dot active"></span>
+          <span class="dot"></span>
+          <span class="dot"></span>
+          <span class="dot"></span>
+          <span class="dot"></span>
+        </div>
+        <div class="tutorial-actions">
+          <button class="btn tutorial-skip" id="tutorial-skip">Skip</button>
+          <button class="btn btn-primary tutorial-next" id="tutorial-next">Next →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="logo">
+        <div class="logo-icon">✋</div>
+        <div>
+          <h1>GestureDraw AI</h1>
+          <div class="subtitle">Draw with gestures · Convert to text</div>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="status-badge none" id="status-badge">
+          <span class="status-dot"></span>
+          <span id="status-icon">👋</span>
+          <span id="status-text">Show Hand</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Canvas Area -->
+    <main class="canvas-area">
+      <div id="canvas-container">
+        <video id="webcam" autoplay playsinline muted></video>
+        <canvas id="overlay-canvas"></canvas>
+        <canvas id="hand-skeleton"></canvas>
+        <canvas id="draw-canvas"></canvas>
+      </div>
+
+      <!-- Gesture overlay (big feedback when confirming etc.) -->
+      <div class="gesture-overlay" id="gesture-overlay">
+        <span class="gesture-overlay-icon" id="gesture-overlay-icon">👍</span>
+        <span class="gesture-overlay-text" id="gesture-overlay-text">Recognizing...</span>
+      </div>
+
+      <!-- Writing flow hint (bottom of canvas) -->
+      <div class="flow-hint" id="flow-hint">
+        <span class="flow-step active"><span class="flow-num">1</span> ☝️ Draw letter</span>
+        <span class="flow-arrow">→</span>
+        <span class="flow-step"><span class="flow-num">2</span> ✌️ Lift pen</span>
+        <span class="flow-arrow">→</span>
+        <span class="flow-step"><span class="flow-num">3</span> 👍 Recognize</span>
+        <span class="flow-arrow">→</span>
+        <span class="flow-step"><span class="flow-num">4</span> Repeat!</span>
+      </div>
+    </main>
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <!-- Built-up Text (Primary output — shows the accumulated word) -->
+      <div class="panel built-text-panel">
+        <div class="panel-title">Your Text</div>
+        <div class="built-text-display" id="built-text-display">
+          <div class="built-text" id="built-text">—</div>
+          <div class="built-text-meta">
+            <span class="letter-count" id="letter-count">0 chars</span>
+            <button class="btn-icon" id="clear-text-btn" title="Clear text">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6l-2 14H7L5 6m5 0V4a1 1 0 011-1h2a1 1 0 011 1v2"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Last Recognition Result -->
+      <div class="panel">
+        <div class="panel-title">Last Recognized</div>
+        <div class="recognized-text-area" id="recognized-text">
+          Draw a letter, then 👍 thumbs up
+        </div>
+        <!-- Alternative suggestions (clickable chips) -->
+        <div class="alternatives-container" id="alternatives-container" style="display:none;"></div>
+        <div class="output-meta">
+          <span class="method-badge" id="method-badge">—</span>
+          <div class="confidence-wrapper">
+            <div class="confidence-track">
+              <div class="confidence-fill" id="confidence-bar"></div>
+            </div>
+            <span class="confidence-text" id="confidence-value">0%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pen Settings -->
+      <div class="panel">
+        <div class="panel-title">Pen Color</div>
+        <div class="color-row">
+          <button class="color-swatch active" data-color="#00f5ff" style="background: #00f5ff;" title="Cyan" id="swatch-cyan"></button>
+          <button class="color-swatch" data-color="#b14aed" style="background: #b14aed;" title="Purple" id="swatch-purple"></button>
+          <button class="color-swatch" data-color="#ff3cac" style="background: #ff3cac;" title="Pink" id="swatch-pink"></button>
+          <button class="color-swatch" data-color="#00e676" style="background: #00e676;" title="Green" id="swatch-green"></button>
+          <button class="color-swatch" data-color="#ff9100" style="background: #ff9100;" title="Orange" id="swatch-orange"></button>
+          <button class="color-swatch" data-color="#ffd32a" style="background: #ffd32a;" title="Yellow" id="swatch-yellow"></button>
+          <button class="color-swatch" data-color="#ffffff" style="background: #ffffff;" title="White" id="swatch-white"></button>
+          <div class="color-picker-wrapper">
+            <input type="color" id="color-picker" value="#00f5ff" title="Custom color">
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Pen Size</div>
+        <div class="slider-row">
+          <input type="range" id="pen-size" min="1" max="20" value="6">
+          <span class="slider-value" id="pen-size-value">6px</span>
+        </div>
+      </div>
+
+      <!-- Actions -->
+      <div class="panel">
+        <div class="panel-title">Actions</div>
+        <div class="action-buttons">
+          <button class="btn btn-primary" id="recognize-btn">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+            </svg>
+            Recognize Text
+          </button>
+          <div class="btn-group">
+            <button class="btn" id="undo-btn">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="1 4 1 10 7 10"></polyline>
+                <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+              </svg>
+              Undo
+            </button>
+            <button class="btn btn-danger" id="clear-btn">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6l-2 14H7L5 6m5 0V4a1 1 0 011-1h2a1 1 0 011 1v2"></path>
+              </svg>
+              Clear Canvas
+            </button>
+          </div>
+        </div>
+        <div class="shortcut-hint">
+          <kbd>Enter</kbd> Recognize &nbsp; <kbd>Ctrl+Z</kbd> Undo &nbsp; <kbd>Backspace</kbd> Delete last char
+        </div>
+      </div>
+
+      <!-- Gesture Guide -->
+      <div class="panel">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+          <div class="panel-title" style="margin-bottom: 0;">Gesture Guide</div>
+          <button class="toggle-guide-btn" id="toggle-guide">Hide Guide</button>
+        </div>
+        <div class="gesture-guide" id="gesture-guide">
+          <div class="gesture-list">
+            <div class="gesture-item">
+              <span class="gesture-emoji">☝️</span>
+              <div class="gesture-info">
+                <div class="gesture-name">Index Finger</div>
+                <div class="gesture-desc">Draw — pen down, trace a letter</div>
+              </div>
+            </div>
+            <div class="gesture-item">
+              <span class="gesture-emoji">✌️</span>
+              <div class="gesture-info">
+                <div class="gesture-name">Peace Sign</div>
+                <div class="gesture-desc">Lift pen — reposition between strokes</div>
+              </div>
+            </div>
+            <div class="gesture-item gesture-item-highlight">
+              <span class="gesture-emoji">👍</span>
+              <div class="gesture-info">
+                <div class="gesture-name">Thumbs Up</div>
+                <div class="gesture-desc">Done! Recognize letter & clear canvas</div>
+              </div>
+            </div>
+            <div class="gesture-item">
+              <span class="gesture-emoji">🖐️</span>
+              <div class="gesture-info">
+                <div class="gesture-name">Open Palm</div>
+                <div class="gesture-desc">Erase drawn content</div>
+              </div>
+            </div>
+            <div class="gesture-item">
+              <span class="gesture-emoji">✊</span>
+              <div class="gesture-info">
+                <div class="gesture-name">Fist</div>
+                <div class="gesture-desc">Idle — do nothing</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
